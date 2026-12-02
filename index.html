@@ -16,6 +16,20 @@ button{font:inherit;padding:3px 8px;border:1px solid #aab;border-radius:3px;back
 button:hover{background:#e7f0ff}
 button:disabled{color:#aaa;cursor:default;background:#f6f6f6}
 button.on{background:#cfe2ff;border-color:#5b8def}
+/* 主操作（Assemble）だけ塗りつぶして目立たせる */
+#bAsm{background:#2b6cd4;border-color:#2560c0;color:#fff}
+#bAsm:hover{background:#1f5bbd}
+/* 排他の切替（置換／挿入／位置調整）は1つの部品につなげる。選択中の枠線が隣に隠れないよう前に出す */
+.seg{display:inline-flex}
+.mode{display:inline-flex;align-items:center;gap:3px}   /* 「モード」の文字と切替を一緒に折り返す（スマホで文字だけ行末に残らないように） */
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:3px 0 0 3px;margin-left:0}
+.seg button:last-child{border-radius:0 3px 3px 0}
+.seg button.on{position:relative;z-index:1}
+/* 表示倍率の「− ラベル ＋」を1つの枠にまとめる（どのラベルがどの±か分かるように） */
+.zm{display:inline-flex;align-items:stretch;border:1px solid #aab;border-radius:3px;background:#fff;overflow:hidden}
+.zm button{border:none;border-radius:0;padding:3px 7px}
+.zm span{display:flex;align-items:center;padding:0 6px;font-size:12px;color:#444;background:#f6f7f9;border-left:1px solid #dde1e6;border-right:1px solid #dde1e6;white-space:nowrap;cursor:default}
 select,input[type=number]{font:inherit;padding:2px}
 input[type=number]{width:52px}
 #main{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -41,6 +55,10 @@ input[type=number]{width:52px}
 #trPane{min-height:60px}
 #trBar{flex:none;padding:1px 6px;background:#f1f3f5;border-top:1px solid #c9ced3;display:flex;gap:6px;align-items:center;font-size:12px}
 #trSlider{flex:1}
+/* 波形の倍率は波形の下のバーに置く。バーの高さ（23px）を変えないよう小さめにする */
+#trZm{display:flex;gap:4px;flex:none}
+#trBar .zm span{font-size:12px;padding:0 5px}
+#trBar .zm button{padding:0 6px;font-size:12px;line-height:17px}
 #status{flex:none;padding:3px 8px;background:#e9ecef;border-top:1px solid #c9ced3;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #drop{position:fixed;inset:0;background:rgba(60,110,220,.25);border:4px dashed #36c;display:none;align-items:center;justify-content:center;font-size:28px;color:#124;pointer-events:none;z-index:10}
 #help{position:fixed;right:10px;top:70px;width:470px;max-height:80%;overflow:auto;background:#fff;border:1px solid #889;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:10px 14px;display:none;z-index:20;font-size:12px;line-height:1.6}
@@ -70,7 +88,7 @@ input[type=number]{width:52px}
   #tb{gap:6px 8px;padding:6px 8px}
   #tb .grp{flex-wrap:wrap;gap:4px 3px}
   #tb2{flex:none;padding:4px 8px;background:#f1f3f5;border-bottom:1px solid #c9ced3}
-  #tb2 .grp{display:flex;flex-wrap:wrap;gap:4px 2px;align-items:center}
+  #tb2 .grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
   #tb2 label{font-size:11px;color:#444}
   #tb2 #q{flex:1;min-width:120px}
   #tbTop button,#tb button,#tb2 button{padding:7px 10px;font-size:14px;white-space:nowrap}
@@ -95,7 +113,7 @@ input[type=number]{width:52px}
 <div id="tb">
   <div class="grp">
     <button id="bOpen" title="ab1 / FASTA / プロジェクト(.json)、またはそれらをまとめた zip を開く (Ctrl+O)">開く</button>
-    <button id="bSave" title="作業状況を保存 (Ctrl+S)">Project保存</button>
+    <button id="bSave" title="作業データを .json ファイルに保存（Ctrl+S）">Project保存</button>
     <button id="bClose" title="選択した配列を一覧から削除（元のファイルは消えない。Ctrl+Zで戻せる）">配列を閉じる</button>
     <input type="file" id="fIn" multiple style="display:none" accept=".ab1,.abi,.fasta,.fa,.fna,.fas,.ffn,.seq,.txt,.json,.zip">
   </div>
@@ -111,10 +129,7 @@ input[type=number]{width:52px}
   <div class="grp">
     <button id="bUndo" title="Ctrl+Z">元に戻す</button>
     <button id="bRedo" title="Ctrl+Y">やり直し</button>
-    <label>入力</label>
-    <button id="mRep" class="on" title="選択塩基を置換。Insertキーで挿入と切り替え">置換</button>
-    <button id="mIns" title="選択塩基の前に挿入（Shift+塩基キーなら選択塩基の後ろに挿入）。Insertキーで置換と切り替え">挿入</button>
-    <button id="mAln" title="塩基は変えずに、選択した配列を左右にずらす（- / Space で右へ、BackSpace / Delete で左へ）">位置調整</button>
+    <span class="mode"><label>モード</label><span class="seg"><button id="mRep" class="on" title="選択塩基を置換。Insertキーで挿入と切り替え">置換</button><button id="mIns" title="選択塩基の前に挿入（Shift+塩基キーなら選択塩基の後ろに挿入）。Insertキーで置換と切り替え">挿入</button><button id="mAln" title="塩基は変えずに、選択した配列を左右にずらす（- / Space で右へ、BackSpace / Delete で左へ）">位置調整</button></span></span>
   </div>
   <div class="grp">
     <button id="bRC" title="選択した配列（コンティグ内なら当該コンティグ全体）を相補鎖にする（相補鎖を5'→3'方向で表示。波形も左右反転）">相補鎖</button>
@@ -125,15 +140,12 @@ input[type=number]{width:52px}
   </div>
   <div class="grp">
     <button id="bCopy" title="選択行の配列をクリップボードにコピー (Ctrl+C)。1行なら配列のみ、複数行はFASTA形式。行未選択なら選択中の塩基範囲">Copy</button>
-    <button id="bFasta" title="選択行（配列・コンセンサス）をFASTAで保存。未選択なら全コンセンサス（なければ全配列）">FASTA出力</button>
-    <label title="FASTA出力時に、トリムした低品質末端を除く"><input type="checkbox" id="ckTrim" checked>Trim部除く</label>
     <button id="bAb1" title="選択した配列を編集内容を反映した .ab1 として別名保存">.ab1出力</button>
+    <button id="bFasta" title="選択行（配列・コンセンサス）をFASTAで保存。未選択なら全コンセンサス（なければ全配列）">FASTA出力</button>
+    <label title="FASTA出力と、行を選んでの Copy で、トリムした低品質末端を除く"><input type="checkbox" id="ckTrim" checked>Trim部除く</label>
   </div>
   <div class="grp">
-    <label>塩基幅</label><button data-z="cw-">−</button><button data-z="cw+">＋</button>
-    <label>波形 横</label><button data-z="zx-">−</button><button data-z="zx+">＋</button>
-    <label>縦</label><button data-z="amp-">−</button><button data-z="amp+">＋</button>
-    <label>高さ</label><button data-z="ph-">−</button><button data-z="ph+">＋</button>
+    <span class="zm" title="配列表示の1塩基の幅"><button data-z="cw-">−</button><span>塩基幅</span><button data-z="cw+">＋</button></span>
     <input type="text" id="q" placeholder="配列を検索 (Ctrl+F)" style="width:140px;font:inherit;padding:2px" title="塩基配列を入力して Enter で次、Shift+Enter で前を検索。全配列とコンセンサスが対象。相補鎖側の一致も探す。R, Y, N などのあいまい文字も使用可">
     <button id="bFindP" title="前を検索 (Shift+Enter)">◀</button><button id="bFindN" title="次を検索 (Enter)">▶</button>
     <button id="bHelp">？</button>
@@ -149,7 +161,8 @@ input[type=number]{width:52px}
   </div>
   <div id="split"></div>
   <div id="trPane"><canvas id="trCv"></canvas><div class="ov" id="trScroll"><div id="trSp"></div></div></div>
-  <div id="trBar"><span id="trLabel">波形位置</span><input type="range" id="trSlider" min="0" max="100" step="0.1" value="0"></div>
+  <div id="trBar"><span id="trLabel">波形位置</span><input type="range" id="trSlider" min="0" max="100" step="0.1" value="0">
+    <span id="trZm"><span class="zm" title="波形の幅（横の拡大。Ctrl+ホイールでも可）"><button data-z="zx-">−</button><span>幅</span><button data-z="zx+">＋</button></span><span class="zm" title="波形の振幅（ピークの高さの倍率。Alt+ホイールでも可）"><button data-z="amp-">−</button><span>振幅</span><button data-z="amp+">＋</button></span><span class="zm" title="配列ごとの波形の段の高さ"><button data-z="ph-">−</button><span>段の高さ</span><button data-z="ph+">＋</button></span></span></div>
 </div>
 <div id="status">準備完了</div>
 <div id="drop">ここにドロップして開く</div>
@@ -174,7 +187,7 @@ input[type=number]{width:52px}
   <h3>検索</h3>
   <kbd>Ctrl+F</kbd> で検索欄へ。塩基配列を入力して <kbd>Enter</kbd> で次、<kbd>Shift+Enter</kbd> で前の一致へ移動（全配列とコンセンサスが対象、相補鎖側の一致も検索、R・Y・N などのあいまい文字可）。
   <h3>波形表示</h3>
-  ホイール=縦スクロール、<kbd>Shift</kbd>+ホイール=選択配列（コンティグは全リード連動）を横移動（横ホイール・左右スワイプでも可。画面下部のスライダーも同じ）。<kbd>Ctrl</kbd>+ホイール=横ズーム、<kbd>Alt</kbd>+ホイール=縦(振幅)ズーム。
+  ホイール=縦スクロール、<kbd>Shift</kbd>+ホイール=選択配列（コンティグは全リード連動）を横移動（横ホイール・左右スワイプでも可。画面下部のスライダーも同じ）。<kbd>Ctrl</kbd>+ホイール=幅のズーム、<kbd>Alt</kbd>+ホイール=振幅のズーム（下のバーの「幅」「振幅」と同じ）。
   <h3>保存</h3>
   「Project保存」ボタン（<kbd>Ctrl+S</kbd>）で作業状態を .json ファイルに保存（.ab1 などすべてのデータを含む）。
 </div>
@@ -729,7 +742,8 @@ const $ = id => document.getElementById(id);
 const COARSE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 if (COARSE) {
   const tb = $('tb'), top = document.createElement('div'), t2 = document.createElement('div'); top.id = 'tbTop'; t2.id = 'tb2';
-  t2.appendChild(tb.querySelector('.grp:last-child'));   // 表示倍率・検索のグループ
+  const g2 = tb.querySelector('.grp:last-child'); t2.appendChild(g2);   // 表示倍率・検索のグループ
+  g2.querySelector('.zm').after(...$('trZm').children);   // 波形の倍率も「表示」の段へ（常に出る波形下のバーを指で押せる大きさにすると、表示域が狭まるため）
   const mk = label => { const b = document.createElement('button'); b.dataset.l = label; return b; };
   const bView = mk('表示'), bMenu = mk('メニュー');
   tb.before(top); tb.before(t2);   // 先に文書へ入れる（入れる前だと $('bHelp') が見つからない）
