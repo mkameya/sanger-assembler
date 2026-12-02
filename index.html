@@ -45,6 +45,7 @@ input[type=number]{width:52px}
 #drop{position:fixed;inset:0;background:rgba(60,110,220,.25);border:4px dashed #36c;display:none;align-items:center;justify-content:center;font-size:28px;color:#124;pointer-events:none;z-index:10}
 #help{position:fixed;right:10px;top:70px;width:470px;max-height:80%;overflow:auto;background:#fff;border:1px solid #889;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:10px 14px;display:none;z-index:20;font-size:12px;line-height:1.6}
 #help h3{margin:6px 0 2px;font-size:13px}
+#helpX{position:sticky;top:0;float:right;margin:-4px -8px 0 6px;padding:0 7px;font-size:15px;line-height:1.4}
 #help kbd{background:#eee;border:1px solid #bbb;border-radius:3px;padding:0 4px;font-family:Consolas,monospace}
 #ovwWrap{display:none;flex:none;border-bottom:1px solid #c9ced3;background:#fafafa}
 /* 文字とボタンは横並び。入りきらなければボタンだけ下の行へ回る（文字は押しつぶさない）。上揃えで、1行目（コンセンサス）を概観図のコンセンサス帯に合わせる */
@@ -153,6 +154,7 @@ input[type=number]{width:52px}
 <div id="status">準備完了</div>
 <div id="drop">ここにドロップして開く</div>
 <div id="help">
+  <button id="helpX" title="閉じる（Esc・枠の外をクリックでも閉じる）">×</button>
   <h3>使用できるデータ</h3>
   .ab1 / FASTA / プロジェクト(.json)、これらを zip にまとめたものを開ける（中のフォルダも含めて展開。パスワード付き zip は不可）。配列はいつでも追加可能。既存コンティグへ加えるには、追加した配列とコンティグ行を選択してアセンブル。
   <h3>概観（不一致マップ）</h3>
@@ -590,7 +592,7 @@ function mergeClusters(A, B, al) {
 /* selIds=null なら全配列を最初から。opt={minOverlap, minIdent(0-1)} */
 function assemble(S, selIds, opt) {
   let units;
-  if (!selIds) { for (const cg of S.contigs.slice()) dissolve(S, cg); units = S.free.slice(); }
+  if (!selIds) { for (const cg of S.contigs.slice()) dissolve(S, cg); S.nextContig = 1; units = S.free.slice(); }   // 全件の組み直しは名前がぶつからないので 1 から振り直す
   else { units = []; for (const id of selIds) { const r = S.reads[id]; if (!r) continue; const u = r.contig || id; if (!units.includes(u)) units.push(u); } }
   const rc0 = new Map();
   const cl = units.map(u => {
@@ -1527,6 +1529,12 @@ $('bClose').onclick = () => {
 };
 $('bUndo').onclick = doUndo; $('bRedo').onclick = doRedo;
 $('bHelp').onclick = () => { const h = $('help'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+$('helpX').onclick = () => { $('help').style.display = 'none'; };
+/* 枠の外を押すと閉じる。押した操作はそのまま下にも通す（止めない）。？ボタンは除く（除くと閉じた直後に onclick で開き直す） */
+document.addEventListener('pointerdown', ev => {
+  const h = $('help');
+  if (h.style.display === 'block' && !h.contains(ev.target) && !$('bHelp').contains(ev.target)) h.style.display = 'none';
+}, true);
 
 /* ---------- 開く ---------- */
 let lastHandle = null;   // 最後に開いた／保存したファイル。保存・開くダイアログの初期フォルダに使う（IndexedDBに保存し次回起動時も使う）
