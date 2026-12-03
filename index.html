@@ -85,6 +85,8 @@ input[type=number]{width:52px}
      #tb:    残りのボタン（「メニュー」で開閉。折り返して全部見せる） */
   #tbTop{flex:none;display:flex;gap:4px;align-items:center;padding:6px 8px;background:#f1f3f5;border-bottom:1px solid #c9ced3}
   #tbTop #bHelp{margin-left:auto}
+  #tbTop .arw{display:inline-block;width:7px;height:7px;margin:0 2px 0 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}   /* 開閉の印（▾▴の文字はスマホで小さく見分けにくかったため線で描く） */
+  #tbTop .on .arw{transform:translateY(1px) rotate(-135deg)}
   #tb{gap:6px 8px;padding:6px 8px}
   #tb .grp{flex-wrap:wrap;gap:4px 3px}
   #tb2{flex:none;padding:4px 8px;background:#f1f3f5;border-bottom:1px solid #c9ced3}
@@ -750,7 +752,7 @@ if (COARSE) {
   top.append($('bOpen'), $('bAsm'), bView, bMenu, $('bHelp'));
   const toggle = (btn, el, key) => {   // 開閉の状態は次回も同じにする
     let open = false; try { open = localStorage.getItem(key) === '1'; } catch (e) { }
-    const set = o => { open = o; el.style.display = o ? '' : 'none'; btn.classList.toggle('on', o); btn.textContent = btn.dataset.l + (o ? ' ▴' : ' ▾'); try { localStorage.setItem(key, o ? '1' : '0'); } catch (e) { } };
+    const set = o => { open = o; el.style.display = o ? '' : 'none'; btn.classList.toggle('on', o); btn.innerHTML = btn.dataset.l + '<span class="arw"></span>'; try { localStorage.setItem(key, o ? '1' : '0'); } catch (e) { } };
     btn.onclick = () => set(!open); set(open);
   };
   toggle(bView, t2, 'sangerMobView'); toggle(bMenu, tb, 'sangerMobMenu');
