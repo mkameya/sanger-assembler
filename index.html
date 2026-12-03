@@ -1066,9 +1066,9 @@ function drawPanel(ctx, W, r, y0, h) {
     if (letters && (i + 1) % 10 === 0) { ctx.fillStyle = '#999'; ctx.font = '9px sans-serif'; ctx.fillText(i + 1, x, y0 + 23); ctx.font = '13px Consolas,"Courier New",monospace'; }
   }
   ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; const ar = r.rc ? '◀ ' : '▶ ', aw = ctx.measureText(ar).width, tw = aw + ctx.measureText(r.name).width;
-  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(0, y0 + h - 16, tw + 10, 14);
+  ctx.fillStyle = selRows.has(r.id) ? '#bcd6ff' : 'rgba(255,255,255,.85)'; ctx.fillRect(0, y0 + h - 16, tw + 10, 14);   // 行選択中は左の配列名（.nm.sel）と同じ水色
   ctx.fillStyle = r.rc ? '#d9480f' : '#1c6fd1'; ctx.fillText(ar, 4, y0 + h - 9);
-  ctx.fillStyle = selRows.has(r.id) ? '#1548b5' : '#333'; ctx.fillText(r.name, 4 + aw, y0 + h - 9);
+  ctx.fillStyle = '#333'; ctx.fillText(r.name, 4 + aw, y0 + h - 9);
   ctx.restore(); ctx.strokeStyle = '#c9ced3'; ctx.beginPath(); ctx.moveTo(0, y0 + h - .5); ctx.lineTo(W, y0 + h - .5); ctx.stroke();
 }
 
