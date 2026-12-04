@@ -115,7 +115,7 @@ input[type=number]{width:52px}
 <div id="tb">
   <div class="grp">
     <button id="bOpen" title="ab1 / FASTA / プロジェクト(.json)、またはそれらをまとめた zip を開く (Ctrl+O)">開く</button>
-    <button id="bSave" title="作業データを .json ファイルに保存（Ctrl+S）">Project保存</button>
+    <button id="bSave" title="作業データを .json ファイルに保存（Ctrl+S）。2回目からは上書き。別名保存は Ctrl+Shift+S（Edge は Shift+クリック）">Project保存</button>
     <button id="bClose" title="選択した配列を一覧から削除（元のファイルは消えない。Ctrl+Zで戻せる）">配列を閉じる</button>
     <input type="file" id="fIn" multiple style="display:none" accept=".ab1,.abi,.fasta,.fa,.fna,.fas,.ffn,.seq,.txt,.json,.zip">
   </div>
@@ -191,7 +191,7 @@ input[type=number]{width:52px}
   <h3>波形表示</h3>
   ホイール=縦スクロール、<kbd>Shift</kbd>+ホイール=選択配列（コンティグは全リード連動）を横移動（横ホイール・左右スワイプでも可。画面下部のスライダーも同じ）。<kbd>Ctrl</kbd>+ホイール=幅のズーム、<kbd>Alt</kbd>+ホイール=振幅のズーム（下のバーの「幅」「振幅」と同じ）。
   <h3>保存</h3>
-  「Project保存」ボタン（<kbd>Ctrl+S</kbd>）で作業状態を .json ファイルに保存（.ab1 などすべてのデータを含む）。
+  「Project保存」ボタン（<kbd>Ctrl+S</kbd>）で作業状態を .json ファイルに保存（.ab1 などすべてのデータを含む）。2回目からは確認なしで同じファイルに上書き（プロジェクトを開いた後はそのファイルに上書き）。別の名前で保存するには <kbd>Ctrl+Shift+S</kbd> か、ボタンを <kbd>Shift</kbd>+クリック（Edge では <kbd>Ctrl+Shift+S</kbd> がスクリーンショット機能に取られるので、<kbd>Shift</kbd>+クリック）。
   <hr style="border:none;border-top:1px solid #ccd;margin:10px 0 6px">
   配布元：<a href="https://github.com/mkameya/sanger-assembler" target="_blank" rel="noopener">github.com/mkameya/sanger-assembler</a>
 </div>
@@ -1428,7 +1428,7 @@ document.addEventListener('keydown', ev => {
   if (ev.ctrlKey || ev.metaKey) {
     const l = k.toLowerCase();
     if (l === 'z') { ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); } else if (l === 'y') { ev.preventDefault(); doRedo(); }
-    else if (l === 's') { ev.preventDefault(); saveProject(); } else if (l === 'o') { ev.preventDefault(); openDialog(); }
+    else if (l === 's') { ev.preventDefault(); saveProject(ev.shiftKey); } else if (l === 'o') { ev.preventDefault(); openDialog(); }
     else if (l === 'c') { ev.preventDefault(); doCopy(); }
     else if (l === 'f') { ev.preventDefault(); $('q').focus(); $('q').select(); }
     else if (k === 'ArrowLeft' || k === 'ArrowRight') { ev.preventDefault(); jumpMark(k === 'ArrowRight' ? 1 : -1); }
@@ -1658,13 +1658,14 @@ async function saveAs(blob, name, desc, ext, handle) {
   }
   download(blob, name); return true;
 }
-async function saveProject() {
+/* 保存先（projHandle）があれば確認なしで上書き。asNew（Ctrl+Shift+S・Shift+クリック）は保存先を使わず、ダイアログで選び直す（以後はそこへ上書き） */
+async function saveProject(asNew) {
   if (!Object.keys(S.reads).length) return status('保存する配列がありません');
   const blob = new Blob([JSON.stringify(SA.serialize(S))], { type: 'application/json' });
-  const h = await saveAs(blob, 'sanger_project.json', 'Sanger Assembler プロジェクト', '.json', projHandle);
+  const h = await saveAs(blob, asNew && projHandle ? projHandle.name : 'sanger_project.json', 'Sanger Assembler プロジェクト', '.json', asNew ? null : projHandle);
   if (h) { if (h !== true) projHandle = h; dirty = false; status('プロジェクトを保存しました' + (h !== true ? '（' + h.name + '）' : '（ダウンロードフォルダ）')); }
 }
-$('bSave').onclick = saveProject;
+$('bSave').onclick = ev => saveProject(ev.shiftKey);
 function pickSeqs(fallbackAll) {   // 選択行の {name, seq}。未選択で fallbackAll なら全コンセンサス（なければ全配列）
   const trim = $('ckTrim').checked, out = [];
   const addCons = cg => out.push({ name: cg.name.replace(/\s+/g, '_') + '_consensus', seq: cg.cons.replace(/-/g, '') });
