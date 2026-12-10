@@ -183,12 +183,12 @@ input[type=number]{width:52px}
   <h3>概観（不一致マップ）</h3>
   選択したコンティグ全長の概観を最上段に表示。N等＝A・C・G・T 以外の塩基（N や R・Y など）。コンセンサス帯の橙がコンセンサスのN等（一つに決まらなかった塩基）、各配列の帯の上の赤い線がコンセンサスとの不一致、薄い灰色の線がN等。クリックすると配列表示・波形表示が対応位置へ移動。「SVG出力」で図として保存。
   <h3>配列表示</h3>
-  赤背景=コンセンサスと不一致、灰背景=配列のN等（概観図と同じ判定）、黄背景=Q&lt;20、灰色文字=トリム部（アセンブルとコンセンサスに不使用）、下線=手動編集した塩基。
+  赤背景=コンセンサスと不一致、灰背景=配列のN等（概観図と同じ判定）、黄背景=Q&lt;20、灰色文字=トリム領域（アセンブルとコンセンサスに不使用）、下線=手動編集した塩基。
   <h3>配列選択</h3>
   配列名クリックで行選択（<kbd>Ctrl</kbd>/<kbd>Shift</kbd>で複数）。配列名をドラッグで順番入れ替え。配列名・コンセンサス名のダブルクリック、または <kbd>F2</kbd> で名前変更。
   <h3>塩基選択</h3>
   クリックで単独塩基選択。<kbd>←</kbd><kbd>→</kbd>で移動、<kbd>Ctrl</kbd>+<kbd>←</kbd><kbd>→</kbd>で前・次のマーク箇所へ（コンセンサス行ではN等とギャップ、個別配列行ではコンセンサスとの不一致も含む）。<br>
-  ドラッグ、<kbd>Shift</kbd>+クリックで範囲（複数行ならブロック）選択。ダブルクリックでその配列の全長を選択（「Trim部除く」がオンならトリム部を除く。そのまま Copy できる）。<kbd>Esc</kbd>で選択解除。<kbd>Delete</kbd>/<kbd>BackSpace</kbd>で一括削除、塩基キーで一括置換。
+  ドラッグ、<kbd>Shift</kbd>+クリックで範囲（複数行ならブロック）選択。ダブルクリックでその配列の全長を選択（「Trim部除く」がオンならトリム領域を除く。そのまま Copy できる）。<kbd>Esc</kbd>で選択解除。<kbd>Delete</kbd>/<kbd>BackSpace</kbd>で一括削除、塩基キーで一括置換。
   <h3>編集</h3>
   塩基選択中に <kbd>A</kbd><kbd>C</kbd><kbd>G</kbd><kbd>T</kbd><kbd>N</kbd>（IUPAC文字も可）で置換／挿入（<kbd>Insert</kbd>で置換⇔挿入を切替）。挿入モードではカーソル前に入る。<kbd>Shift</kbd>+塩基キーならカーソル後に入る（末尾への追加用）。<kbd>Delete</kbd>＝カーソル位置、<kbd>BackSpace</kbd>＝カーソル前の塩基を削除。コンティグ内での削除は、アラインメントを保ったままギャップになる。<kbd>-</kbd> はギャップの入力（置換モード；挿入モードでは何もしない）。<br>
   <b>アラインメントの手動調整</b>：「位置調整」モードでは配列を移動可能。<kbd>-</kbd>/<kbd>Space</kbd>＝カーソル前にギャップを挿入、<kbd>Delete</kbd>/<kbd>BackSpace</kbd>＝カーソル前のギャップを詰める。<kbd>Shift</kbd> または<kbd>Ctrl</kbd>+クリックでの追加／解除で、複数配列を同時に動かせる。<br>
@@ -948,14 +948,15 @@ function ovwSvg(cg) {
     for (const m of byKind(mismatches(r, cg))) { body.push(`<rect x="${X(m[1])}" y="${y - 1}" width="${f2(mw)}" height="${BH + 2}" fill="${m[2] === 1 ? MIS : UNC}"/>`); if (m[2] === 1) nm++; else nu++; }
   });
   const ly = top + (rs.length + 1) * RS + 8, H = ly + 18, W = LW + PW + 12;
-  const leg = [[MIS, 3, 'コンセンサスと不一致'], [UNC, 3, '配列のN等'], [AMB, 3, 'コンセンサスのN等'], ['#9fb0c6', 14, '有効範囲'], ['#dfe2e6', 14, 'トリム部'], ['#1c6fd1', 0, '▶ 読み込み時の向き'], ['#d9480f', 0, '◀ 相補鎖']];
+  /* 凡例。有効範囲（濃い帯）はトリム領域（薄い帯）との違いで分かるので載せない。向きは「▶◀ 配列の向き」1つ（▶青・◀橙。README「概観図」のSVG出力） */
+  const leg = [[MIS, 3, 'コンセンサスと不一致'], [UNC, 3, '配列のN等'], [AMB, 3, 'コンセンサスのN等'], ['#dfe2e6', 14, 'トリム領域'], [['#1c6fd1', '#d9480f'], 0, '▶◀ 配列の向き']];
   let lx = LW;
   for (const [col, w, t] of leg) {
     if (w) { body.push(`<rect x="${lx}" y="${ly}" width="${w}" height="${BH}" fill="${col}"/><text x="${lx + w + 4}" y="${ly + BH - 1}" fill="#555">${t}</text>`); lx += w + 4; }
-    else body.push(`<text x="${lx}" y="${ly + BH - 1}" fill="#555"><tspan fill="${col}">${t[0]}</tspan>${t.slice(1)}</text>`);
+    else body.push(`<text x="${lx}" y="${ly + BH - 1}" fill="#555">${col.map((c, i) => `<tspan fill="${c}">${t[i]}</tspan>`).join('')}${t.slice(col.length)}</text>`);
     lx += Math.ceil(mc.measureText(t).width) + 18;
   }
-  const title = `${cg.name}（${cons.replace(/-/g, '').length} bp, アラインメント幅 ${cg.width}, N等 ${amb}）  ${rs.length}本（不一致 ${nm}・N等 ${nu}）   N等=A・C・G・T以外の塩基（N・R・Y など）`;
+  const title = `${cg.name}（${cons.replace(/-/g, '').length} bp, N等 ${amb}）  ${rs.length}本（不一致 ${nm}・N等 ${nu}）`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="sans-serif" font-size="11" fill="#222">\n<rect width="${W}" height="${H}" fill="#fff"/>\n<text x="${LW}" y="14" font-size="12" font-weight="bold">${esc(title)}</text>\n${body.join('\n')}\n</svg>\n`;
 }
 $('bOvwSvg').onclick = async () => {
@@ -1171,7 +1172,7 @@ function bindSelect(el, hit, src) {
   window.addEventListener('mouseup', () => { drag = false; });
 }
 bindSelect(seqScroll, seqHit, 'seq'); bindSelect(trScroll, trHit, 'trace');
-/* 配列表示のダブルクリック: その行の全長を範囲選択（そのまま Copy できるように）。配列は「Trim部除く」に従ってトリム部を除く。
+/* 配列表示のダブルクリック: その行の全長を範囲選択（そのまま Copy できるように）。配列は「Trim部除く」に従ってトリム領域を除く。
    直前の mousedown（setSel）でカーソル・波形位置は決まっているので、sel を直接書き換え、表示は動かさない（setSel を通すと sel.b＝末尾へ表示が飛ぶ） */
 seqScroll.addEventListener('dblclick', ev => {
   if (mode === 'aln' || ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
@@ -1180,7 +1181,7 @@ seqScroll.addEventListener('dblclick', ev => {
   if (h.kind === 'cons') b = SA.getContig(S, h.id).width - 1;
   else {
     const r = S.reads[h.id]; b = r.seq.length - 1;
-    if ($('ckTrim').checked && r.clipL + r.clipR < r.seq.length) { a = r.clipL; b -= r.clipR; note = 'トリム部を除く全長'; }
+    if ($('ckTrim').checked && r.clipL + r.clipR < r.seq.length) { a = r.clipL; b -= r.clipR; note = 'トリム領域を除く全長'; }
   }
   delete sel.gap; delete sel.id2; delete sel.ca; delete sel.cb; sel.a = a; sel.b = b;
   status(selInfo() + `  （${note}を選択）`); req();
@@ -1393,7 +1394,7 @@ function delSel() {
   pushUndo(); SA.editDelete(S, sel.id, a, b); const n = S.reads[sel.id].seq.length; sel.a = sel.b = Math.min(a, n - 1); afterEdit();
 }
 /* Ctrl+←→: 同じ行の前・次のマーク箇所へ。配列＝概観図の印（不一致・N等・コンセンサスに塩基があるのに欠けたギャップ）＋配列自身の N等、
-   コンセンサス＝A・C・G・T 以外（N等とギャップ）、未結合の配列＝トリム部を除く N等。配列中のギャップすべてには止まらない（他の配列もギャップの正常な箇所が多いため） */
+   コンセンサス＝A・C・G・T 以外（N等とギャップ）、未結合の配列＝トリム領域を除く N等。配列中のギャップすべてには止まらない（他の配列もギャップの正常な箇所が多いため） */
 function jumpMark(d) {
   if (!sel) return status('塩基を選択してから Ctrl+←→ で前・次のマーク箇所へ移動します');
   const cur = selCol(), marks = [];   // [塩基添字（コンセンサスはカラム）, カラム, ギャップか]（カラム昇順）
