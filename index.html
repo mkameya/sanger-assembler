@@ -925,10 +925,11 @@ $('ovwBox').addEventListener('mousedown', ev => {
   for (const m of mismatches(r, cg)) { if (m[2] !== 1) continue; const d = Math.abs(m[1] - c); if (d < best) { best = d; i = m[0]; } }
   setSel('read', r.id, i, i, 'ovw');
 });
-/* 概観図のSVG（画面のキャンバスとは別に、配列名・目盛り・凡例を付けて組み立てる） */
+/* 概観図のSVG（画面のキャンバスとは別に、配列名・目盛り・凡例を付けて組み立てる）。
+   文字は英語だけ（ブラウザの翻訳は保存したSVGに効かないため。README「概観図」のSVG出力） */
 function ovwSvg(cg) {
   const mc = document.createElement('canvas').getContext('2d'); mc.font = '11px sans-serif';
-  const rs = cg.members.map(id => S.reads[id]), consName = cg.name + ' コンセンサス';
+  const rs = cg.members.map(id => S.reads[id]), consName = 'Consensus';   // コンティグ名は見出しにあるので繰り返さない
   const LW = Math.ceil(Math.max(mc.measureText(consName).width, ...rs.map(r => mc.measureText(r.name).width + 16))) + 16;
   const PW = 900, RS = 16, BH = 9, top = 46, sx = PW / cg.width, mw = Math.max(1.2, sx), f2 = v => +v.toFixed(2), X = c => f2(LW + c * sx);
   const cons = cg.cons; let f = 0, l = cg.width - 1; while (f < l && cons[f] === '-') f++; while (l > f && cons[l] === '-') l--;
@@ -948,16 +949,16 @@ function ovwSvg(cg) {
     for (const m of byKind(mismatches(r, cg))) { body.push(`<rect x="${X(m[1])}" y="${y - 1}" width="${f2(mw)}" height="${BH + 2}" fill="${m[2] === 1 ? MIS : UNC}"/>`); if (m[2] === 1) nm++; else nu++; }
   });
   const ly = top + (rs.length + 1) * RS + 8, H = ly + 18, W = LW + PW + 12;
-  /* 凡例。印の数は凡例に付ける（見出しに置くと何の数か分からないため）。有効範囲（濃い帯）はトリム領域（薄い帯）との違いで分かるので載せない。
-     向きは「▶◀ 配列の向き」1つ（▶青・◀橙）。README「概観図」のSVG出力 */
-  const leg = [[MIS, 3, `コンセンサスと不一致 ${nm}`], [UNC, 3, `配列のN等 ${nu}`], [AMB, 3, `コンセンサスのN等 ${amb}`], ['#dfe2e6', 14, 'トリム領域'], [['#1c6fd1', '#d9480f'], 0, '▶◀ 配列の向き']];
+  /* 凡例。印の数は凡例に括弧で付ける（見出しに置くと何の数か分からないため。括弧なしだと「read 5」と読める）。
+     有効範囲（濃い帯）はトリム領域（薄い帯）との違いで分かるので載せない。向きは「▶◀ Read direction」1つ（▶青・◀橙） */
+  const leg = [[MIS, 3, `Mismatch to consensus (${nm})`], [UNC, 3, `Ambiguous base in read (${nu})`], [AMB, 3, `Ambiguous base in consensus (${amb})`], ['#dfe2e6', 14, 'Trimmed region'], [['#1c6fd1', '#d9480f'], 0, '▶◀ Read direction']];
   let lx = LW;
   for (const [col, w, t] of leg) {
     if (w) { body.push(`<rect x="${lx}" y="${ly}" width="${w}" height="${BH}" fill="${col}"/><text x="${lx + w + 4}" y="${ly + BH - 1}" fill="#555">${t}</text>`); lx += w + 4; }
     else body.push(`<text x="${lx}" y="${ly + BH - 1}" fill="#555">${col.map((c, i) => `<tspan fill="${c}">${t[i]}</tspan>`).join('')}${t.slice(col.length)}</text>`);
     lx += Math.ceil(mc.measureText(t).width) + 18;
   }
-  const title = `${cg.name}（${cons.replace(/-/g, '').length} bp）`;
+  const title = `${cg.name} (consensus ${cons.replace(/-/g, '').length} bp, alignment ${cg.width} bp)`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="sans-serif" font-size="11" fill="#222">\n<rect width="${W}" height="${H}" fill="#fff"/>\n<text x="${LW}" y="14" font-size="12" font-weight="bold">${esc(title)}</text>\n${body.join('\n')}\n</svg>\n`;
 }
 $('bOvwSvg').onclick = async () => {
