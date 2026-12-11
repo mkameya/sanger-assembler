@@ -948,15 +948,16 @@ function ovwSvg(cg) {
     for (const m of byKind(mismatches(r, cg))) { body.push(`<rect x="${X(m[1])}" y="${y - 1}" width="${f2(mw)}" height="${BH + 2}" fill="${m[2] === 1 ? MIS : UNC}"/>`); if (m[2] === 1) nm++; else nu++; }
   });
   const ly = top + (rs.length + 1) * RS + 8, H = ly + 18, W = LW + PW + 12;
-  /* 凡例。有効範囲（濃い帯）はトリム領域（薄い帯）との違いで分かるので載せない。向きは「▶◀ 配列の向き」1つ（▶青・◀橙。README「概観図」のSVG出力） */
-  const leg = [[MIS, 3, 'コンセンサスと不一致'], [UNC, 3, '配列のN等'], [AMB, 3, 'コンセンサスのN等'], ['#dfe2e6', 14, 'トリム領域'], [['#1c6fd1', '#d9480f'], 0, '▶◀ 配列の向き']];
+  /* 凡例。印の数は凡例に付ける（見出しに置くと何の数か分からないため）。有効範囲（濃い帯）はトリム領域（薄い帯）との違いで分かるので載せない。
+     向きは「▶◀ 配列の向き」1つ（▶青・◀橙）。README「概観図」のSVG出力 */
+  const leg = [[MIS, 3, `コンセンサスと不一致 ${nm}`], [UNC, 3, `配列のN等 ${nu}`], [AMB, 3, `コンセンサスのN等 ${amb}`], ['#dfe2e6', 14, 'トリム領域'], [['#1c6fd1', '#d9480f'], 0, '▶◀ 配列の向き']];
   let lx = LW;
   for (const [col, w, t] of leg) {
     if (w) { body.push(`<rect x="${lx}" y="${ly}" width="${w}" height="${BH}" fill="${col}"/><text x="${lx + w + 4}" y="${ly + BH - 1}" fill="#555">${t}</text>`); lx += w + 4; }
     else body.push(`<text x="${lx}" y="${ly + BH - 1}" fill="#555">${col.map((c, i) => `<tspan fill="${c}">${t[i]}</tspan>`).join('')}${t.slice(col.length)}</text>`);
     lx += Math.ceil(mc.measureText(t).width) + 18;
   }
-  const title = `${cg.name}（${cons.replace(/-/g, '').length} bp, N等 ${amb}）  ${rs.length}本（不一致 ${nm}・N等 ${nu}）`;
+  const title = `${cg.name}（${cons.replace(/-/g, '').length} bp）`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="sans-serif" font-size="11" fill="#222">\n<rect width="${W}" height="${H}" fill="#fff"/>\n<text x="${LW}" y="14" font-size="12" font-weight="bold">${esc(title)}</text>\n${body.join('\n')}\n</svg>\n`;
 }
 $('bOvwSvg').onclick = async () => {
