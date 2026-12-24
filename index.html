@@ -46,7 +46,7 @@ input[type=number]{width:52px}
 #names{width:var(--nw,230px);flex:none;overflow:hidden;background:#fafafa;user-select:none}
 #nmSplit{width:5px;flex:none;cursor:col-resize;background:#dde1e6;border-left:1px solid #c9ced3;border-right:1px solid #c9ced3}
 #nmSplit:hover,#nmSplit.drag{background:#8fbcff}
-.nm{height:20px;line-height:20px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;cursor:default;border-top:2px solid transparent;border-bottom:2px solid transparent}
+.nm{height:20px;line-height:16px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;cursor:default;border-top:2px solid transparent;border-bottom:2px solid transparent}
 .nm.cons{font-weight:bold;background:#ece7d6}
 .nm.hdr{font-weight:bold;background:#e3e6ea;color:#555}
 .nm.read{padding-left:10px}
@@ -134,7 +134,7 @@ input[type=number]{width:52px}
     <select id="preset"><option value="strict">厳しい</option><option value="normal" selected>標準</option><option value="loose">緩い</option><option value="custom">Custom</option></select>
     <label>重なり≥</label><input type="number" id="minOv" min="10" max="500" value="30">
     <label>一致率≥</label><input type="number" id="minId" min="50" max="100" value="92"><label>%</label>
-    <button id="bCons" title="コンティグ構造はそのままでコンセンサスを再計算（選択コンティグ、未選択なら全コンティグ）">Consensus更新</button>
+    <button id="bCons" title="コンセンサスを再計算（手で直した塩基も上書き）。対象は選択行のコンティグ、なければカーソルのあるコンティグ、どちらもなければ全部">Consensus更新</button>
     <button id="bUnasm" title="選択した配列をコンティグから外す（コンティグ行を選択した場合は解体）">Contigから外す</button>
   </div>
   <div class="grp">
@@ -180,7 +180,7 @@ input[type=number]{width:52px}
 <div id="help">
   <button id="helpX" title="閉じる（Esc・枠の外をクリックでも閉じる）">×</button>
   <h3>使用できるデータ</h3>
-  .ab1 / FASTA / プロジェクト(.json)、これらを zip にまとめたものを開ける（中のフォルダも含めて展開。パスワード付き zip は不可）。配列はいつでも追加可能。既存コンティグへ加えるには、追加した配列とコンティグ行を選択してアセンブル。
+  .ab1 / FASTA / プロジェクト(.json)、これらを zip にまとめたものを開ける（中のフォルダも含めて展開。パスワード付き zip は不可）。PC の Chrome・Edge ではフォルダごとドラッグ＆ドロップしてもよい。配列はいつでも追加可能。既存コンティグへ加えるには、追加した配列とコンティグ行を選択してアセンブル。
   <h3>概観（不一致マップ）</h3>
   選択したコンティグ全長の概観を最上段に表示。N等＝A・C・G・T 以外の塩基（N や R・Y など）。コンセンサス帯の橙がコンセンサスのN等（一つに決まらなかった塩基）、各配列の帯の上の赤い線がコンセンサスとの不一致、薄い灰色の線がN等。クリックすると配列表示・波形表示が対応位置へ移動。「SVG出力」で図として保存。
   <h3>配列表示</h3>
@@ -211,9 +211,9 @@ const SA = (function () {
 'use strict';
 const COMP = {A:'T',T:'A',G:'C',C:'G',N:'N',R:'Y',Y:'R',K:'M',M:'K',S:'S',W:'W',B:'V',V:'B',D:'H',H:'D'};
 const IUPAC = 'ACGTNRYKMSWBDHV';
-const IUPAC2 = {3:'M',5:'R',9:'W',6:'S',10:'Y',12:'K'};
 const BASES = 'ACGT';
 const BITS = {A:1,C:2,G:4,T:8,M:3,R:5,W:9,S:6,Y:10,K:12,V:7,H:11,D:13,B:14,N:15};
+const OF_BITS = Object.fromEntries(Object.entries(BITS).map(([c, b]) => [b, c]));   // 塩基の組み合わせ → 記号
 /* コンセンサスの文字 k と配列の塩基 ch の比較。0=一致（またはコンセンサスのあいまい塩基と両立）、1=不一致、2=判定不能（配列側が N・あいまい塩基）。
    k が '-' や未定義のときは 0。概観図・配列表示・波形表示で共通に使う */
 function baseCmp(k, ch) {
@@ -404,12 +404,10 @@ function consensus(reads, width) {
   }
   const out = new Array(width);
   for (let c = 0; c < width; c++) {
-    const o = c * 6; let b = -1, bw = 0, s = -1, sw = 0;
-    for (let k = 0; k < 4; k++) { const v = w[o + k]; if (v > bw) { s = b; sw = bw; b = k; bw = v; } else if (v > sw) { s = k; sw = v; } }
+    const o = c * 6; const bw = Math.max(w[o], w[o + 1], w[o + 2], w[o + 3]);
     if (bw === 0) out[c] = w[o + 4] > 0 && w[o + 4] >= w[o + 5] ? 'N' : '-';
     else if (w[o + 5] > bw) out[c] = '-';
-    else if (s >= 0 && sw >= 0.8 * bw) out[c] = IUPAC2[(1 << b) | (1 << s)];
-    else out[c] = BASES[b];
+    else { let m = 0; for (let k = 0; k < 4; k++) if (w[o + k] >= 0.8 * bw) m |= 1 << k; out[c] = OF_BITS[m]; }   // 1位の0.8以上の塩基を全部含む記号（1つだけならその塩基）
   }
   return out.join('');
 }
@@ -715,6 +713,8 @@ async function inflateRaw(u8) {
   const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(u8).catch(() => {}); w.close().catch(() => {});
   return new Uint8Array(await new Response(ds.readable).arrayBuffer());
 }
+/* zip・フォルダを開くときに除くもの: __MACOSX の中と、名前がドットで始まるファイル・フォルダ */
+const isJunk = path => path.split(/[\\/]/).some(x => x[0] === '.' || x === '__MACOSX');
 /* 中央ディレクトリから項目を読む。返り値 [{name(ファイル名のみ), path, bytes}]。フォルダ・__MACOSX・ドットファイルは除く */
 async function unzip(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -729,7 +729,7 @@ async function unzip(u8) {
       nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
     const path = zipName(u8.subarray(p + 46, p + 46 + nl), flag & 0x800); p += 46 + nl + xl + cl;
     const name = path.split(/[\\/]/).pop();
-    if (!name || /(^|[\\/])__MACOSX[\\/]/.test(path) || name[0] === '.') continue;
+    if (!name || isJunk(path)) continue;
     if (flag & 1) throw new Error(path + ': パスワード付きの zip には未対応です');
     const d0 = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(d0, d0 + csize);
     if (method === 0) out.push({ name, path, bytes: raw.slice() });
@@ -741,7 +741,7 @@ async function unzip(u8) {
 
 return { IUPAC, CODE, revcompStr, lowerBound, colOf, nearestIdx, sampleAtCol, parseAbif, readFromAbif, parseFasta, traces, autoTrim, rcRead, exportAb1,
   consensus, getContig, recomputeCons, compact, editReplace, editDelete, editInsert, shiftCols, editCons, setClip, flipContig, dissolve, removeFromContig, removeReads,
-  assemble, newState, serialize, deserialize, fastaOf, dispName, mottRange, isZip, unzip, baseCmp };
+  assemble, newState, serialize, deserialize, fastaOf, dispName, mottRange, isZip, unzip, isJunk, baseCmp, BITS };
 })();
 if (typeof module !== 'undefined') module.exports = SA;
 </script>
@@ -806,8 +806,8 @@ function restore(st) {
   rebuild();
   if (sel) { activeG = selGroup(); tc[activeG] = selCol(); showSeq(false); updateSlider(); }
 }
-function doUndo() { if (!undo.length) return; redo.push(snap()); restore(undo.pop()); status('元に戻しました'); }
-function doRedo() { if (!redo.length) return; undo.push(snap()); restore(redo.pop()); status('やり直しました'); }
+function doUndo() { if (!undo.length) return; redo.push(snap()); restore(undo.pop()); dirty = true; status('元に戻しました'); }
+function doRedo() { if (!redo.length) return; undo.push(snap()); restore(redo.pop()); dirty = true; status('やり直しました'); }
 
 /* ---------- 配列名領域の幅（ドラッグで変更、次回も同じ幅で開く） ---------- */
 {
@@ -1236,14 +1236,14 @@ names.addEventListener('click', ev => {
   const d = ev.target.closest('.nm'), row = d && rows[d.dataset.ri];
   if (!row || !row.id) { if (!ev.ctrlKey && !ev.shiftKey) { selRows.clear(); refreshSelClasses(); req(); } return; }
   const ri = +d.dataset.ri;
-  const to = !ev.ctrlKey && !ev.shiftKey && carryTo(row);
+  const ctrl = ev.ctrlKey || ev.metaKey, to = !ctrl && !ev.shiftKey && carryTo(row);
   if (to) {   // 同じコンティグ内の行: カーソルをその行の同じカラムへ移し、行選択もその行にする（両方が同じ行を指す）
     setSel(to.kind, row.id, to.i, to.i, 'key'); if (to.gap !== undefined) { sel.gap = to.gap; tc[activeG] = to.gap; }
     selRows.add(row.id); rowAnchor = ri; refreshSelClasses(); status(selInfo()); req(); return;
   }
   sel = null;   // それ以外は行選択にしたら塩基選択は外す（setSel と対）
-  if (ev.shiftKey && rowAnchor !== null) { if (!ev.ctrlKey) selRows.clear(); const lo = Math.min(ri, rowAnchor), hi = Math.max(ri, rowAnchor); for (let i = lo; i <= hi; i++) if (rows[i] && rows[i].id) selRows.add(rows[i].id); }
-  else if (ev.ctrlKey) { if (selRows.has(row.id)) selRows.delete(row.id); else selRows.add(row.id); rowAnchor = ri; }
+  if (ev.shiftKey && rowAnchor !== null) { if (!ctrl) selRows.clear(); const lo = Math.min(ri, rowAnchor), hi = Math.max(ri, rowAnchor); for (let i = lo; i <= hi; i++) if (rows[i] && rows[i].id) selRows.add(rows[i].id); }
+  else if (ctrl) { if (selRows.has(row.id)) selRows.delete(row.id); else selRows.add(row.id); rowAnchor = ri; }
   else { selRows.clear(); selRows.add(row.id); rowAnchor = ri; }
   if (row.t === 'read') { activeG = groupOf(S.reads[row.id]); showPanel(row.id); } else activeG = row.id;
   updateSlider(); refreshSelClasses(); req(); status(selRows.size + ' 行を選択');
@@ -1435,8 +1435,11 @@ document.addEventListener('keyup', ev => { if (ev.key === 'Shift') setShift(fals
 window.addEventListener('blur', () => setShift(false));
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Shift') setShift(true);
-  if (/^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName) && ev.target.type !== 'range') return;
-  const k = ev.key;
+  const k = ev.key, el = ev.target;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.type !== 'range') {   // 入力部品にフォーカスがある間は、塩基を編集するキーを働かせない
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    if (/^(text|search|number|textarea)$/.test(el.type) && !/^[sof]$/i.test(k)) return;   // 文字を打つ欄では、Ctrl+Z・C などは文字の編集に使う
+  }
   if (ev.ctrlKey || ev.metaKey) {
     const l = k.toLowerCase();
     if (l === 'z') { ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); } else if (l === 'y') { ev.preventDefault(); doRedo(); }
@@ -1463,7 +1466,7 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ---------- 検索 ---------- */
-const QC = { A: 'A', C: 'C', G: 'G', T: 'T', R: '[AG]', Y: '[CT]', K: '[GT]', M: '[AC]', S: '[CG]', W: '[AT]', B: '[CGT]', D: '[AGT]', H: '[ACT]', V: '[ACG]', N: '.' };
+const QC = Object.fromEntries([...SA.IUPAC].map(q => [q, '[' + [...SA.IUPAC].filter(c => !(SA.BITS[c] & ~SA.BITS[q])).join('') + ']']));   // 検索文字が表す塩基の範囲に収まる文字（R なら A・G・R）
 function findHits(q) {
   const mk = s => new RegExp([...s].map(c => QC[c]).join(''), 'g'), pats = [mk(q)], rq = SA.revcompStr(q); if (rq !== q) pats.push(mk(rq));
   const hits = [], seen = new Set();
@@ -1528,8 +1531,9 @@ $('bAsm').onclick = () => {
   }, 20);
 };
 $('bCons').onclick = () => {
-  const cs = S.contigs.filter(c => selRows.has(c.id) || c.members.some(id => selRows.has(id))), list = cs.length ? cs : S.contigs;
-  if (!list.length) return status('コンティグがありません');
+  if (!S.contigs.length) return status('コンティグがありません');
+  const ids = targetReads(), list = ids.length ? S.contigs.filter(c => c.members.some(id => ids.includes(id))) : S.contigs;   // 手直しを消す操作なので、対象は相補鎖などと同じく選択・カーソルの範囲に絞る
+  if (!list.length) return status('コンティグ内の配列（またはコンティグ行）を選択してください');
   pushUndo(); for (const c of list) SA.recomputeCons(S, SA.getContig(S, c.id), null); rebuild(); status(`${list.length} 個のコンティグのコンセンサスを更新しました`);
 };
 $('bUnasm').onclick = () => {
@@ -1599,10 +1603,15 @@ async function openDialog() {
 }
 $('bOpen').onclick = openDialog;
 $('fIn').onchange = async ev => { await openFiles([...ev.target.files]); ev.target.value = ''; };
-async function openFiles(list) {   // File または FileSystemFileHandle の配列
-  const items = [];
-  for (const x of list) {
-    if (!x || x.kind === 'directory') continue;
+async function dirFiles(dir) {   // フォルダの中の File を全部（中のフォルダも）
+  const out = [];
+  for await (const h of dir.values()) if (!SA.isJunk(h.name)) out.push(...h.kind === 'directory' ? await dirFiles(h) : [await h.getFile()]);
+  return out;
+}
+async function openFiles(list) {   // File・FileSystemFileHandle・FileSystemDirectoryHandle の配列
+  const items = [], flat = [];
+  for (const x of list) if (x) flat.push(...x.kind === 'directory' ? await dirFiles(x) : [x]);
+  for (const x of flat) {
     const h = x.kind === 'file' && x.getFile ? x : null, f = h ? await h.getFile() : x;
     if (h) lastHandle = h;
     items.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), handle: h });
@@ -1622,6 +1631,10 @@ async function expandZips(items, depth = 0) {
 }
 function loadItems(items) {
   items.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  /* プロジェクトは今の内容と置き換わるので、必ず先に開き、ほかのファイルはその後で追加する（順に開いたときと同じ結果にする） */
+  const isProj = it => !!it.bytes && new TextDecoder().decode(it.bytes.subarray(0, 64)).trimStart()[0] === '{', pj = items.filter(isProj);
+  if (pj.length > 1) return status('プロジェクトは1つずつ開いてください（' + pj.map(x => x.name).join('、') + '）');
+  if (pj.length) items = [pj[0], ...items.filter(x => x !== pj[0])];
   const added = [], errs = []; let opened = '';
   for (const it of items) {
     if (it.err) { errs.push(it.name + ': ' + it.err); continue; }
@@ -1631,7 +1644,7 @@ function loadItems(items) {
       else {
         const text = new TextDecoder().decode(u8), t = text.trimStart();
         if (t[0] === '{') {
-          if (Object.keys(S.reads).length && !confirm('現在の作業内容を閉じてプロジェクト「' + it.name + '」を開きます。よろしいですか？')) continue;
+          if (Object.keys(S.reads).length && !confirm('現在の作業内容を閉じてプロジェクト「' + it.name + '」を開きます。よろしいですか？')) return status(items.length > 1 ? '取り消しました（一緒に選んだファイルも読み込んでいません）' : '');
           S = SA.deserialize(JSON.parse(text)); undo = []; redo = []; sel = null; selRows.clear(); tc = {}; dirty = false; projHandle = it.handle || null; added.length = 0; opened = it.name;
         } else if (t[0] === '>') added.push(...SA.parseFasta(text, it.name));
         else errs.push(it.name + ': 未対応の形式');
@@ -1641,7 +1654,7 @@ function loadItems(items) {
   if (added.length) { pushUndo(); for (const r of added) { S.reads[r.id] = r; S.free.push(r.id); } }
   rebuild();
   // 開いたものだけを書く（確認ダイアログで取り消したときに「開きました」と出さない）
-  status([opened ? 'プロジェクト「' + opened + '」を開きました。' : '', added.length ? added.length + ' 本の配列を追加しました。' : '', errs.length ? '読み込めなかったファイル: ' + errs.join(' / ') : ''].filter(Boolean).join(' '));
+  status([opened ? 'プロジェクト「' + opened + '」を開きました。' : '', added.length ? added.length + ' 本の配列を追加しました。' : '', errs.length ? '読み込めなかったファイル: ' + errs.join(' / ') : ''].filter(Boolean).join(' ') || (items.length ? '' : '読み込めるファイルがありませんでした'));
 }
 let dragDepth = 0;
 const isFileDrag = ev => ev.dataTransfer && [...ev.dataTransfer.types].includes('Files');
